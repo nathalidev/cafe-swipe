@@ -4,61 +4,46 @@ const options = {
 	maximumAge: 0,            // Não reaproveita localização antiga do cache
 };
 
-function pegarLocalizacao(options) {
-	return new Promise((resolve, reject) => {
-		navigator.geolocation.getCurrentPosition(
-			(position) => {
-				resolve({
-					latitude: position.coords.latitude,
-					longitude: position.coords.longitude,
-					accuracy: position.coords.accuracy
-				});
-			},
-			(error) => {
-				reject(`Erro ao obter localização: ${error.code}\n${error.message}`);
-			},
-			options
-		);
-	});
-}
+let ultimaRequisicao = 0;
+const intervaloMinimo = 1000;
+let  requisicaoEmAndamento = false;
 
-async function obterLocalizacao() {
-	console.log("Obtendo localização...");
-	try {
-		// 1. Primeiro espera o navegador pegar as coordenadas
-		const coordenadas = await pegarLocalizacao(options);
-		console.log("Coordenadas obtidas:", coordenadas);
+document.addEventListener("DOMContentLoaded", () => {
+    const elemento = document.getElementById("location");
 
-		// 2. Depois envia essas coordenadas para o servidor Flask
-		const responde = await fetch('/buscar-dados-coordenadas', {
-			method: 'POST',
-			headers: {
-				'Content-Type': 'application/json'
-			},
-			body: JSON.stringify(coordenadas)
-		});
+    navigator.geolocation.watchPosition(async (position) => {
+        const agora = Date.now();
 
-		if (!responde.ok) {
-			throw new Error(`Erro na requisição: ${responde.status}`);
-		}
+        if (agora - ultimaRequisicao < intervaloMinimo) return;
+		
+		if (requisicaoEmAndamento) return;
 
-		const data = await responde.json();
+		requisicaoEmAndamento = true;
+        ultimaRequisicao = agora;
 
-		if (data.erro) {
-			throw new Error(`Erro na resposta do servidor: ${data.erro}`);
-		}
 
-		console.log("Endereço recebido do Python:", data);
-		return data;
+        try {
+            const resposta = await fetch('/buscar-dados-coordenadas', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    latitude: position.coords.latitude,
+                    longitude: position.coords.longitude
+                })
+            });
 
-	} catch (error) {
-		console.error("Falha:", error);
-	}
-}
+            if (!resposta.ok) {
+                throw new Error(`Erro na requisição: ${resposta.status}`);
+            }
 
-// Dispara a função completa assim que a página terminar de carregar
-document.addEventListener("DOMContentLoaded", async () => {
-	let localizacao = await obterLocalizacao();
-
-    document.getElementById("location").textContent = "Localização: " + localizacao.display_name;
+            const endereco = await resposta.json();
+            elemento.textContent = `Localização: ${endereco.display_name}`;
+        } catch (error) {
+            console.error("Falha ao buscar o endereço:", error);
+        } finally {
+            requisicaoEmAndamento = false;
+        }
+    }, (error) => {
+        console.error("Falha ao obter localização:", error);
+    }, options);
 });
