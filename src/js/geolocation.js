@@ -32,8 +32,10 @@ document.addEventListener("DOMContentLoaded", () => {
                 })
             });
 
+            const dados = await resposta.json();
+
             if (!resposta.ok) {
-                throw new Error(`Erro na requisição: ${resposta.status}`);
+                throw new Error(dados.error || `Erro ${resposta.status}`);
             }
 
             const endereco = await resposta.json();

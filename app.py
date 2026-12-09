@@ -19,8 +19,8 @@ def buscar_dados_coordenadas():
 	latitude = data.get("latitude")
 	longitude = data.get("longitude")
 
-	if not latitude or not longitude:
-		return jsonify({"error": "Latitude e longitude são obrigatórios"}), 400
+	if latitude is None or longitude is None:
+		return jsonify({"error": "Latitude e longitude são obrigatórios"}), 404
 
 	params = {
 		"lat": latitude,
@@ -37,9 +37,23 @@ def buscar_dados_coordenadas():
 	try:
 		response = requests.get(NOMINATIM_REVERSO, params=params, headers=headers)
 		response.raise_for_status()
-		return jsonify(response.json())
+		final_response = response.json()
+		if "error" in final_response:
+			return jsonify({"error": final_response["error"]}), 404
+		return jsonify(final_response)
 	except requests.exceptions.RequestException as e:
 		return jsonify({"erro": str(e)}), 500
+
+@app.route("/buscar-cafes", methods=["POST"])
+def buscar_cafes():
+    latitude = request.json.get("latitude")
+    longitude = request.json.get("longitude")
+    raio = request.json.get("raio")
+    if latitude is None or longitude is None:
+        return jsonify({"error": "Latitude e longitude são obrigatórios"}), 404
+    
+    if raio is None:
+        raio = 800
 
 if __name__ == "__main__":
     app.run(
