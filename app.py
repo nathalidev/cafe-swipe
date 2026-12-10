@@ -16,8 +16,8 @@ def home():
 def buscar_dados_coordenadas():
 	idioma = request.accept_languages.best_match(['pt-BR', 'en', 'es']) or 'pt-BR'
 	data = request.get_json()
-	latitude = data.get("latitude")
-	longitude = data.get("longitude")
+	latitude = float(data.get("latitude"))
+	longitude = float(data.get("longitude"))
 
 	if latitude is None or longitude is None:
 		return jsonify({"error": "Latitude e longitude são obrigatórios"}), 404
@@ -60,3 +60,5 @@ if __name__ == "__main__":
         debug=True,
         host="0.0.0.0"
     )
+    
+# Por que POST: a consulta é uma instrução, e não um recurso que você pede. Também é mais seguro para consultas longas, porque o corpo não depende do limite de tamanho da URL.

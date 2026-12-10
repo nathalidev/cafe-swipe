@@ -11,7 +11,7 @@ let  requisicaoEmAndamento = false;
 document.addEventListener("DOMContentLoaded", () => {
     const elemento = document.getElementById("location");
 
-    navigator.geolocation.watchPosition(async (position) => {
+    navigator.geolocation.getCurrentPosition(async (position) => {
         const agora = Date.now();
 
         if (agora - ultimaRequisicao < intervaloMinimo) return;
@@ -34,12 +34,14 @@ document.addEventListener("DOMContentLoaded", () => {
 
             const dados = await resposta.json();
 
+            // campos que seria importante extrair da const dados para localizar cafeterias:
+            // osm_id, display, lat, lon
+
             if (!resposta.ok) {
                 throw new Error(dados.error || `Erro ${resposta.status}`);
             }
 
-            const endereco = await resposta.json();
-            elemento.textContent = `Localização: ${endereco.display_name}`;
+            elemento.textContent = `Localização: ${dados.display_name}`;
         } catch (error) {
             console.error("Falha ao buscar o endereço:", error);
         } finally {
@@ -47,5 +49,7 @@ document.addEventListener("DOMContentLoaded", () => {
         }
     }, (error) => {
         console.error("Falha ao obter localização:", error);
+        elemento.textContent = `Falha ao obter localização: ${error}`;
+
     }, options);
 });
