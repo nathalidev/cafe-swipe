@@ -8,6 +8,41 @@ let ultimaRequisicao = 0;
 const intervaloMinimo = 1000;
 let  requisicaoEmAndamento = false;
 
+function traduzirErroLocalizacao(error) {
+	// Pega os dois primeiros caracteres do idioma do PC (ex: "pt", "en", "es")
+	const idioma = navigator.language.slice(0, 2).toLowerCase();
+
+	const mensagens = {
+		pt: {
+			1: "Permissão negada para acessar a localização.",
+			2: "Localização indisponível no momento.",
+			3: "O tempo limite para obter a localização esgotou.",
+			padrao: "Erro desconhecido ao obter localização."
+		},
+		en: {
+			1: "Permission denied to access location.",
+			2: "Location is currently unavailable.",
+			3: "The request to get location timed out.",
+			padrao: "Unknown error while getting location."
+		},
+		es: {
+			1: "Permiso denegado para acceder a la ubicación.",
+			2: "La ubicación no está disponible en este momento.",
+			3: "Se agotó el tiempo de espera para obtener la ubicación.",
+			padrao: "Error desconocido al obtener la ubicación."
+		}
+	};
+
+	const dicionario = mensagens[idioma] || mensagens.en;
+
+	return dicionario[error.code] || dicionario.padrao;
+    // Regra de acesso a objetos:
+    // Use ponto (obj.chave) -> quando o nome da chave for fixo e conhecido.
+    // Use colchetes (obj[variavel]) -> quando a chave vier de uma variável ou for um número.
+
+}
+
+
 document.addEventListener("DOMContentLoaded", () => {
     const elemento = document.getElementById("location");
 
@@ -49,7 +84,7 @@ document.addEventListener("DOMContentLoaded", () => {
         }
     }, (error) => {
         console.error("Falha ao obter localização:", error);
-        elemento.textContent = `Falha ao obter localização: ${error}`;
+        elemento.textContent = `Falha ao obter localização: ${traduzirErroLocalizacao(error)}`;
 
     }, options);
 });
