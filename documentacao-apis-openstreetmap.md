@@ -48,3 +48,5 @@ Este resumo explica o que cada API retorna e o significado das principais chaves
 * **`state`:** Estado ou unidade federativa.
 * **`postcode`:** Código postal (CEP).
 * **`country` / `country_code`:** Nome do país e sigla de duas letras em minúsculo (ex: `br`).
+
+Em retornos de APIs REST, os erros costumam aparecer principalmente nas famílias 4xx (problemas causados pela requisição do cliente) e 5xx (problemas no servidor ou em serviços dependentes)

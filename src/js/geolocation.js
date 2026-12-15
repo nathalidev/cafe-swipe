@@ -88,3 +88,28 @@ document.addEventListener("DOMContentLoaded", () => {
 
     }, options);
 });
+
+async function buscarCafes(latitude, longitude, raio) {
+
+    if (latitude == null || longitude == null || raio == null) {
+        throw new Error("Latitude, longitude e raio são obrigatórios.");
+    }
+    
+    try{
+        const resposta = await fetch('/buscar-cafes', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ latitude, longitude, raio })
+        });
+        const dados = await resposta.json();
+        
+        if (!resposta.ok) {
+            throw new Error(dados.error || `Erro ${resposta.status}`);
+        }
+
+        return dados; // Retorna os dados das cafeterias
+    } catch (error) {
+        console.error("Falha ao buscar cafeterias:", error);
+        throw error; // Propaga o erro para ser tratado onde a função foi chamada
+    }
+}
