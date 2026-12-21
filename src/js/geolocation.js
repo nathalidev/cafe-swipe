@@ -48,14 +48,15 @@ document.addEventListener("DOMContentLoaded", () => {
 
     navigator.geolocation.getCurrentPosition(async (position) => {
         const agora = Date.now();
-
+        
         if (agora - ultimaRequisicao < intervaloMinimo) return;
 		
 		if (requisicaoEmAndamento) return;
-
+        
 		requisicaoEmAndamento = true;
         ultimaRequisicao = agora;
-
+        
+        const cache = {}
 
         try {
             const resposta = await fetch('/buscar-dados-coordenadas', {
@@ -77,6 +78,17 @@ document.addEventListener("DOMContentLoaded", () => {
             }
 
             elemento.textContent = `Localização: ${dados.display_name}`;
+
+            const cafeBuscados = await buscarCafes(dados.lat, dados.lon, 6000);
+            cache[{ latitude, longitude, raio } = chave_cache(dados.lat, dados.lon, 6000)] = cafeBuscados;
+            console.log("cache dlgksdlgjksd:", cache);
+            cafeBuscados.elements.forEach(cafe => {
+                if (cafe.type == "node") {
+                    console.log("Cafeteria:\nID:", cafe.type + "-" + cafe.id, "\nNome:", cafe.tags.name, "\nLatitude:", cafe.lat, "\nLongitude:", cafe.lon, "\nTags:", cafe.tags);
+                } else if (cafe.type == "way") {
+                    console.log("Cafeteria:\nID:", cafe.type + "-" + cafe.id, "\nNome:", cafe.tags.name, "\nLatitude:", cafe.center.lat, "\nLongitude:", cafe.center.lon, "\nTags:", cafe.tags);
+                }
+            });
         } catch (error) {
             console.error("Falha ao buscar o endereço:", error);
         } finally {
@@ -95,21 +107,31 @@ async function buscarCafes(latitude, longitude, raio) {
         throw new Error("Latitude, longitude e raio são obrigatórios.");
     }
     
-    try{
+    try {
         const resposta = await fetch('/buscar-cafes', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ latitude, longitude, raio })
         });
         const dados = await resposta.json();
+        console.log("Resposta da API de cafeterias:", dados);
         
         if (!resposta.ok) {
-            throw new Error(dados.error || `Erro ${resposta.status}`);
+            throw new Error(dados.erro || dados.error || `Erro ${resposta.status}`);
         }
 
         return dados; // Retorna os dados das cafeterias
-    } catch (error) {
-        console.error("Falha ao buscar cafeterias:", error);
-        throw error; // Propaga o erro para ser tratado onde a função foi chamada
+    } catch (erro) {
+        console.error("Falha ao buscar cafeterias:", erro);
+        throw erro;
     }
+}
+
+
+function chave_cache(latitude, longitude, raio) {
+    return {
+        latitude: Math.round(latitude * 1000) / 1000,
+        longitude: Math.round(longitude * 1000) / 1000,
+        raio: raio
+    };
 }

@@ -1,4 +1,5 @@
 import os
+from urllib import response
 
 import requests
 from flask import Flask, Response, jsonify, request, render_template
@@ -75,7 +76,7 @@ def buscar_cafes():
     }
 
     try:
-        response = requests.post(OVERPASS_API, data=meus_parametros, headers=headers, timeout=30)
+        response = requests.post(OVERPASS_API, data=meus_parametros, headers=headers, timeout=90)
         response.raise_for_status()
         final_response = response.json()
         return jsonify(final_response)
