@@ -4,12 +4,11 @@ const options = {
 	maximumAge: 0,            // Não reaproveita localização antiga do cache
 };
 
-let ultimaRequisicao = 0;
-const intervaloMinimo = 1000;
-let  requisicaoEmAndamento = false;
+const cacheEnderecos = new Map();
+const cacheCafes = new Map();
+let requisicaoEmAndamento = false;
 
 function traduzirErroLocalizacao(error) {
-	// Pega os dois primeiros caracteres do idioma do PC (ex: "pt", "en", "es")
 	const idioma = navigator.language.slice(0, 2).toLowerCase();
 
 	const mensagens = {
@@ -34,104 +33,160 @@ function traduzirErroLocalizacao(error) {
 	};
 
 	const dicionario = mensagens[idioma] || mensagens.en;
-
 	return dicionario[error.code] || dicionario.padrao;
-    // Regra de acesso a objetos:
-    // Use ponto (obj.chave) -> quando o nome da chave for fixo e conhecido.
-    // Use colchetes (obj[variavel]) -> quando a chave vier de uma variável ou for um número.
-
 }
 
+function chave_cache(latitude, longitude, raio) {
+	const latitudeArredondada = (Math.round(Number(latitude) * 1000) / 1000).toFixed(3);
+	const longitudeArredondada = (Math.round(Number(longitude) * 1000) / 1000).toFixed(3);
+	return `${latitudeArredondada},${longitudeArredondada},${raio}`;
+}
+
+function chave_cache_endereco(latitude, longitude) {
+	const latitudeArredondada = (Math.round(Number(latitude) * 100000) / 100000).toFixed(5);
+	const longitudeArredondada = (Math.round(Number(longitude) * 100000) / 100000).toFixed(5);
+	return `${latitudeArredondada},${longitudeArredondada}`;
+}
 
 document.addEventListener("DOMContentLoaded", () => {
-    const elemento = document.getElementById("location");
+	const elemento = document.getElementById("location");
+	const botaoAtualizar = document.getElementById("refresh-location");
 
-    navigator.geolocation.getCurrentPosition(async (position) => {
-        const agora = Date.now();
-        
-        if (agora - ultimaRequisicao < intervaloMinimo) return;
-		
+	async function processarLocalizacao(position) {
+		const latitudeGPS = Math.round(position.coords.latitude * 100000) / 100000;
+		const longitudeGPS = Math.round(position.coords.longitude * 100000) / 100000;
+		const chaveEndereco = chave_cache_endereco(latitudeGPS, longitudeGPS);
+
+		try {
+			let localizacao = cacheEnderecos.get(chaveEndereco);
+
+			if (localizacao) {
+				console.log("Endereço reutilizado do cache.");
+			} else {
+				const resposta = await fetch('/buscar-dados-coordenadas', {
+					method: 'POST',
+					headers: { 'Content-Type': 'application/json' },
+					body: JSON.stringify({
+						latitude: latitudeGPS,
+						longitude: longitudeGPS
+					})
+				});
+				const dados = await resposta.json();
+
+				if (!resposta.ok) {
+					throw new Error(dados.error || dados.erro || `Erro ${resposta.status}`);
+				}
+
+				localizacao = {
+					latitude: Number(dados.lat),
+					longitude: Number(dados.lon),
+					endereco: dados.display_name
+				};
+				cacheEnderecos.set(chaveEndereco, localizacao);
+			}
+
+			elemento.textContent = `Localização: ${localizacao.endereco}`;
+
+			const raio = 6000;
+			const latitudeBusca = Math.round(localizacao.latitude * 1000) / 1000;
+			const longitudeBusca = Math.round(localizacao.longitude * 1000) / 1000;
+			const chaveCafes = chave_cache(latitudeBusca, longitudeBusca, raio);
+			let cafeBuscados = cacheCafes.get(chaveCafes);
+
+			if (cafeBuscados) {
+				console.log("Cafeterias reutilizadas do cache.");
+			} else {
+				cafeBuscados = await buscarCafes(latitudeBusca, longitudeBusca, raio);
+				cacheCafes.set(chaveCafes, cafeBuscados);
+				console.log("Resultado da busca de cafeterias salvo no cache.");
+			}
+
+			cafeBuscados.features.forEach(cafe => {
+				const propriedadesFacilities = {
+					air_conditioning: "Ar-condicionado",
+					changing_table: "Trocador de fraldas",
+					internet_access: "Acesso à internet",
+					outdoor_seating: "Mesas ao ar livre",
+					toilets: "Banheiros",
+					wheelchair: "Acessibilidade para cadeira de rodas",
+					wheelchair_details: "Detalhes da acessibilidade"
+				};
+				const facilities = Object.fromEntries(
+					Object.entries(cafe.properties.facilities ?? {}).map(([chave, valor]) => [
+						propriedadesFacilities[chave] || chave,
+						typeof valor === "boolean" ? (valor ? "Sim" : "Não") : valor
+					])
+				);
+
+				if (facilities["Detalhes da acessibilidade"]?.condition === "limited") {
+					facilities["Detalhes da acessibilidade"] = "Limitada";
+				}
+
+				console.log({
+					"Nome da cafeteria": cafe.properties.name,
+					Endereço: cafe.properties.formatted,
+					Longitude: cafe.geometry.coordinates[0],
+					Latitude: cafe.geometry.coordinates[1],
+					"Horário de funcionamento": cafe.properties.opening_hours,
+					Site: cafe.properties.website,
+					Telefone: cafe.properties.contact?.phone,
+					Email: cafe.properties.contact?.email,
+					Comodidades: facilities,
+					ID: cafe.properties.place_id,
+				});
+			});
+		} catch (error) {
+			console.error("Falha ao buscar o endereço ou as cafeterias:", error);
+			elemento.textContent = `Falha ao buscar dados: ${error.message}`;
+		} finally {
+			requisicaoEmAndamento = false;
+			botaoAtualizar.disabled = false;
+		}
+	}
+
+	function obterLocalizacao() {
 		if (requisicaoEmAndamento) return;
-        
+
+		if (!navigator.geolocation) {
+			elemento.textContent = "Este navegador não oferece suporte à geolocalização.";
+			return;
+		}
+
 		requisicaoEmAndamento = true;
-        ultimaRequisicao = agora;
-        
-        const cache = {}
+		botaoAtualizar.disabled = true;
+		elemento.textContent = "Obtendo localização...";
 
-        try {
-            const resposta = await fetch('/buscar-dados-coordenadas', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    latitude: position.coords.latitude,
-                    longitude: position.coords.longitude
-                })
-            });
+		navigator.geolocation.getCurrentPosition(
+			processarLocalizacao,
+			error => {
+				console.error("Falha ao obter localização:", error);
+				elemento.textContent = `Falha ao obter localização: ${traduzirErroLocalizacao(error)}`;
+				requisicaoEmAndamento = false;
+				botaoAtualizar.disabled = false;
+			},
+			options
+		);
+	}
 
-            const dados = await resposta.json();
-
-            // campos que seria importante extrair da const dados para localizar cafeterias:
-            // osm_id, display, lat, lon
-
-            if (!resposta.ok) {
-                throw new Error(dados.error || `Erro ${resposta.status}`);
-            }
-
-            elemento.textContent = `Localização: ${dados.display_name}`;
-
-            const cafeBuscados = await buscarCafes(dados.lat, dados.lon, 6000);
-            cache[{ latitude, longitude, raio } = chave_cache(dados.lat, dados.lon, 6000)] = cafeBuscados;
-            console.log("cache dlgksdlgjksd:", cache);
-            cafeBuscados.elements.forEach(cafe => {
-                if (cafe.type == "node") {
-                    console.log("Cafeteria:\nID:", cafe.type + "-" + cafe.id, "\nNome:", cafe.tags.name, "\nLatitude:", cafe.lat, "\nLongitude:", cafe.lon, "\nTags:", cafe.tags);
-                } else if (cafe.type == "way") {
-                    console.log("Cafeteria:\nID:", cafe.type + "-" + cafe.id, "\nNome:", cafe.tags.name, "\nLatitude:", cafe.center.lat, "\nLongitude:", cafe.center.lon, "\nTags:", cafe.tags);
-                }
-            });
-        } catch (error) {
-            console.error("Falha ao buscar o endereço:", error);
-        } finally {
-            requisicaoEmAndamento = false;
-        }
-    }, (error) => {
-        console.error("Falha ao obter localização:", error);
-        elemento.textContent = `Falha ao obter localização: ${traduzirErroLocalizacao(error)}`;
-
-    }, options);
+	botaoAtualizar.addEventListener("click", obterLocalizacao);
+	obterLocalizacao();
 });
 
 async function buscarCafes(latitude, longitude, raio) {
+	if (latitude == null || longitude == null || raio == null) {
+		throw new Error("Latitude, longitude e raio são obrigatórios.");
+	}
 
-    if (latitude == null || longitude == null || raio == null) {
-        throw new Error("Latitude, longitude e raio são obrigatórios.");
-    }
-    
-    try {
-        const resposta = await fetch('/buscar-cafes', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ latitude, longitude, raio })
-        });
-        const dados = await resposta.json();
-        console.log("Resposta da API de cafeterias:", dados);
-        
-        if (!resposta.ok) {
-            throw new Error(dados.erro || dados.error || `Erro ${resposta.status}`);
-        }
+	const resposta = await fetch('/buscar-cafes', {
+		method: 'POST',
+		headers: { 'Content-Type': 'application/json' },
+		body: JSON.stringify({ latitude, longitude, raio })
+	});
+	const dados = await resposta.json();
 
-        return dados; // Retorna os dados das cafeterias
-    } catch (erro) {
-        console.error("Falha ao buscar cafeterias:", erro);
-        throw erro;
-    }
-}
+	if (!resposta.ok) {
+		throw new Error(dados.erro || dados.error || `Erro ${resposta.status}`);
+	}
 
-
-function chave_cache(latitude, longitude, raio) {
-    return {
-        latitude: Math.round(latitude * 1000) / 1000,
-        longitude: Math.round(longitude * 1000) / 1000,
-        raio: raio
-    };
+	return dados;
 }

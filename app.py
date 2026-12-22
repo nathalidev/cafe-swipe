@@ -10,10 +10,7 @@ app = Flask(__name__, static_folder="src", template_folder="src", static_url_pat
 NOMINATIM_BUSCA = "https://nominatim.openstreetmap.org/search" #converte o endereço em coordenada
 NOMINATIM_REVERSO = "https://nominatim.openstreetmap.org/reverse" #converte a coordenada em endereço
 
-SERVIDORES_OVERPASS = [
-    "https://overpass-api.de/api/interpreter",
-    "https://overpass.kumi.systems/api/interpreter",
-]
+SERVIDOR_GEOAPIFY = "https://api.geoapify.com/v2/places?PARAMS"
 # API do Overpass para buscar dados do OpenStreetMap
 
 @app.route("/")
@@ -61,42 +58,31 @@ def buscar_cafes():
 
     if latitude is None or longitude is None or raio is None:
         return jsonify({"error": "Latitude, longitude e raio são obrigatórios"}), 400
-    categoria = data.get("categoria", "cafe")
+    
+    chave = os.environ.get("GEOAPIFY_KEY")
+    
+    if not chave:
+        return jsonify({"error": "Chave da API Geoapify não encontrada"}), 500
 
-    query = f"""
-    [out:json][timeout:25];
-    (
-        node["amenity"="{categoria}"](around:{raio},{latitude},{longitude});
-        way["amenity"="{categoria}"](around:{raio},{latitude},{longitude});
-    );
-    out center tags;
-    """
-
-    meus_parametros = {
-        "data": query
-    }
-    headers = {
-        "User-Agent": "nathalidev (nathalidorio@gmail.com)"
+    params = {
+        "categories": "catering.cafe",
+        "filter": f"circle:{longitude},{latitude},{raio}",
+        "lang": "pt",
+        "limit": 50,
+        "apiKey": chave
     }
 
-    rodadas = 3
-    motivos = []
-    for rodada in range(rodadas):
-        for servidor in SERVIDORES_OVERPASS:
-            try:
-                response = requests.post(servidor, data=meus_parametros, headers=headers, timeout=30)
-                response.raise_for_status()
-                if "json" not in response.headers.get("Content-Type", ""):
-                    # 200 com página HTML de erro: o servidor recusou sem dizer pelo código
-                    raise ValueError("respondeu HTML: " + response.text[:300])
-                return jsonify(response.json())
-            except (requests.exceptions.RequestException, ValueError) as e:
-                print(f"Erro ao usar o servidor {servidor}: {e}")
-                motivos.append(f"{servidor}: {e}")
-        if rodada < rodadas - 1:
-            time.sleep(2 ** (rodada + 1))  # 2 s, 4 s: dá tempo do servidor desafogar
+    try:
+        response = requests.get(SERVIDOR_GEOAPIFY, params=params, timeout=30)
+        response.raise_for_status()
+        if "json" not in response.headers.get("Content-Type", ""):
+            # 200 com página HTML de erro: o servidor recusou sem dizer pelo código
+            raise ValueError("respondeu HTML: " + response.text[:300])
+        return jsonify(response.json())
+    except (requests.exceptions.RequestException, ValueError) as e:
+        print(f"Erro ao usar o servidor {SERVIDOR_GEOAPIFY}: {e}")
+        return jsonify({"erro": str(e)}), 502
 
-    return jsonify({"erro": "Todos os servidores Overpass falharam: " + " | ".join(motivos)}), 502
 
 if __name__ == "__main__":
     app.run(
