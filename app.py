@@ -1,5 +1,4 @@
 import os
-from urllib import response
 import time
 
 import requests
@@ -11,7 +10,30 @@ NOMINATIM_BUSCA = "https://nominatim.openstreetmap.org/search" #converte o ender
 NOMINATIM_REVERSO = "https://nominatim.openstreetmap.org/reverse" #converte a coordenada em endereço
 
 SERVIDOR_GEOAPIFY = "https://api.geoapify.com/v2/places?PARAMS"
-# API do Overpass para buscar dados do OpenStreetMap
+
+TRADUCAO_ERROS = {
+    "Timeout": "O servidor demorou muito para responder",
+    "ConnectTimeout": "O servidor demorou muito para aceitar a conexão",
+    "ReadTimeout": "O servidor demorou para enviar os dados",
+    "ConnectionError": "Não foi possível conectar ao servidor (verifique sua internet)",
+    "HTTPError": "O servidor recusou ou não conseguiu processar o pedido",
+    "TooManyRedirects": "Erro de redirecionamento no endereço acessado",
+}
+
+def traduzir_erro(e):
+    if isinstance(e, requests.exceptions.ConnectTimeout):
+        return TRADUCAO_ERROS["ConnectTimeout"]
+    if isinstance(e, requests.exceptions.ReadTimeout):
+        return TRADUCAO_ERROS["ReadTimeout"]
+    if isinstance(e, requests.exceptions.Timeout):
+        return TRADUCAO_ERROS["Timeout"]
+    if isinstance(e, requests.exceptions.ConnectionError):
+        return TRADUCAO_ERROS["ConnectionError"]
+    if isinstance(e, requests.exceptions.HTTPError):
+        return TRADUCAO_ERROS["HTTPError"]
+    if isinstance(e, requests.exceptions.TooManyRedirects):
+        return TRADUCAO_ERROS["TooManyRedirects"]
+    return "Erro inesperado ao buscar as cafeterias"
 
 @app.route("/")
 def home():
@@ -19,35 +41,41 @@ def home():
 
 @app.route("/buscar-dados-coordenadas", methods=["POST"])
 def buscar_dados_coordenadas():
-	idioma = request.accept_languages.best_match(['pt-BR', 'en', 'es']) or 'pt-BR'
-	data = request.get_json()
-	latitude = data.get("latitude")
-	longitude = data.get("longitude")
+    idioma = request.accept_languages.best_match(['pt-BR', 'en', 'es']) or 'pt-BR'
+    data = request.get_json()
+    latitude = data.get("latitude")
+    longitude = data.get("longitude")
 
-	if latitude is None or longitude is None:
-		return jsonify({"error": "Latitude e longitude são obrigatórios"}), 400
+    if latitude is None or longitude is None:
+        return jsonify({"error": "Latitude e longitude são obrigatórios"}), 400
 
-	meus_parametros = {
-		"lat": latitude,
-		"lon": longitude,
-		"format": "jsonv2",
-		"zoom": 18,
-		"addressdetails": 0,
-		"accept-language": idioma
-	}
-	headers = {
-		"User-Agent": "nathalidev (nathalidorio@gmail.com)"
-	}
+    meus_parametros = {
+        "lat": latitude,
+        "lon": longitude,
+        "format": "jsonv2",
+        "zoom": 18,
+        "addressdetails": 0,
+        "accept-language": idioma
+    }
+    headers = {
+        "User-Agent": "nathalidev (nathalidorio@gmail.com)"
+    }
 
-	try:
-		response = requests.get(NOMINATIM_REVERSO, params=meus_parametros, headers=headers, timeout=30)
-		response.raise_for_status()
-		final_response = response.json()
-		if "error" in final_response:
-			return jsonify({"error": final_response["error"]}), 404
-		return jsonify(final_response)
-	except requests.exceptions.RequestException as e:
-		return jsonify({"erro": str(e)}), 502
+    try:
+        response = requests.get(NOMINATIM_REVERSO, params=meus_parametros, headers=headers, timeout=30)
+        response.raise_for_status()
+        final_response = response.json()
+        if "error" in final_response:
+            return jsonify({"error": final_response["error"]}), 404
+        return jsonify(final_response)
+    except requests.exceptions.RequestException as e:
+        codigo_erro = (
+            e.response.status_code
+            if e.response is not None
+            else 504 if isinstance(e, requests.exceptions.Timeout) else 502
+        )
+        return jsonify({"erro": traduzir_erro(e)}), codigo_erro
+
 
 @app.route("/buscar-cafes", methods=["POST"])
 def buscar_cafes():
@@ -75,13 +103,14 @@ def buscar_cafes():
     try:
         response = requests.get(SERVIDOR_GEOAPIFY, params=params, timeout=30)
         response.raise_for_status()
-        if "json" not in response.headers.get("Content-Type", ""):
-            # 200 com página HTML de erro: o servidor recusou sem dizer pelo código
-            raise ValueError("respondeu HTML: " + response.text[:300])
         return jsonify(response.json())
-    except (requests.exceptions.RequestException, ValueError) as e:
-        print(f"Erro ao usar o servidor {SERVIDOR_GEOAPIFY}: {e}")
-        return jsonify({"erro": str(e)}), 502
+    except requests.exceptions.RequestException as e:
+        codigo_erro = (
+            e.response.status_code
+            if e.response is not None
+            else 504 if isinstance(e, requests.exceptions.Timeout) else 502
+        )
+        return jsonify({"erro": traduzir_erro(e)}), codigo_erro
 
 
 if __name__ == "__main__":
