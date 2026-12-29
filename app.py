@@ -4,6 +4,8 @@ import time
 import requests
 from flask import Flask, Response, jsonify, request, render_template
 
+from haversine import haversine, Unit
+
 app = Flask(__name__, static_folder="src", template_folder="src", static_url_path="")
 
 NOMINATIM_BUSCA = "https://nominatim.openstreetmap.org/search" #converte o endereço em coordenada
@@ -41,10 +43,11 @@ def home():
 
 @app.route("/buscar-dados-coordenadas", methods=["POST"])
 def buscar_dados_coordenadas():
-    idioma = request.accept_languages.best_match(['pt-BR', 'en', 'es']) or 'pt-BR'
     data = request.get_json()
     latitude = data.get("latitude")
     longitude = data.get("longitude")
+
+    idioma = request.accept_languages.best_match(['pt-BR', 'en', 'es']) or 'pt-BR'
 
     if latitude is None or longitude is None:
         return jsonify({"error": "Latitude e longitude são obrigatórios"}), 400
@@ -103,6 +106,8 @@ def buscar_cafes():
     try:
         response = requests.get(SERVIDOR_GEOAPIFY, params=params, timeout=30)
         response.raise_for_status()
+        for cafe in response.json().get("features", []):
+            cafe["distancia"] = minha_distancia_do_cafe_km(latitude, longitude, cafe["geometry"]["coordinates"][1], cafe["geometry"]["coordinates"][0])
         return jsonify(response.json())
     except requests.exceptions.RequestException as e:
         codigo_erro = (
@@ -111,6 +116,10 @@ def buscar_cafes():
             else 504 if isinstance(e, requests.exceptions.Timeout) else 502
         )
         return jsonify({"erro": traduzir_erro(e)}), codigo_erro
+
+def minha_distancia_do_cafe_km(minha_latitude, minha_longitude, latitude_cafe, longitude_cafe):
+    return haversine((minha_latitude, minha_longitude), (latitude_cafe, longitude_cafe), unit=Unit.KILOMETERS)
+
 
 
 if __name__ == "__main__":

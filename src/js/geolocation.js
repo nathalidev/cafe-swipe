@@ -125,8 +125,8 @@ document.addEventListener("DOMContentLoaded", () => {
 				console.log({
 					"Nome da cafeteria": cafe.properties.name,
 					Endereço: cafe.properties.formatted,
-					Longitude: cafe.geometry.coordinates[0],
-					Latitude: cafe.geometry.coordinates[1],
+					Longitude: cafe.properties.lon,
+					Latitude: cafe.properties.lat,
 					"Horário de funcionamento": cafe.properties.opening_hours,
 					Site: cafe.properties.website,
 					Telefone: cafe.properties.contact?.phone,
@@ -187,6 +187,8 @@ async function buscarCafes(latitude, longitude, raio) {
 	if (!resposta.ok) {
 		throw new Error(dados.erro || dados.error || `Erro ${resposta.status}`);
 	}
+
+	console.log("akjfsakfjakfj", dados);
 
 	return dados;
 }
