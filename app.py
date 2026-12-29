@@ -106,10 +106,19 @@ def buscar_cafes():
     try:
         response = requests.get(SERVIDOR_GEOAPIFY, params=params, timeout=30)
         response.raise_for_status()
-        features = response.json().get("features", [])
+        dados = response.json()
+        features = dados.get("features", [])
+
         for cafe in features:
-            cafe["distancia"] = minha_distancia_do_cafe_km(latitude, longitude, cafe["geometry"]["coordinates"][1], cafe["geometry"]["coordinates"][0])
-        return jsonify(response.json())
+            longitude_cafe, latitude_cafe = cafe["geometry"]["coordinates"]
+            cafe["distancia"] = minha_distancia_do_cafe_km(
+                latitude, longitude, latitude_cafe, longitude_cafe
+            )
+            
+        lista_ordenada = sorted(features, key=lambda cafe: cafe["distancia"])
+        dados["features"] = lista_ordenada
+
+        return jsonify(dados)
     except requests.exceptions.RequestException as e:
         codigo_erro = (
             e.response.status_code

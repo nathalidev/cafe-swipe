@@ -133,6 +133,7 @@ document.addEventListener("DOMContentLoaded", () => {
 					Email: cafe.properties.contact?.email,
 					Comodidades: facilities,
 					ID: cafe.properties.place_id,
+					"Distância aproximada (km)": cafe.distancia.toFixed(2) //a distancia esta em linha reta por enquanto, futuramente podemos calcular a distancia real usando a API do google maps, o toFixed(2) transforma o dado em string.
 				});
 			});
 		} catch (error) {
