@@ -12,7 +12,7 @@
     <button id="refresh-location" type="button">Atualizar localização</button>
     <p id="location"></p>
     <div>
-        <label for="slider-km">Raio (km):</label>
+        <label for="slider-km">Raio (km): <output id="slider-km-value">10</output></label>
         <input 
             type="range" 
             id="slider-km" 
@@ -21,12 +21,6 @@
             step="1" 
             value="10"
         >
-        <div class="marcacoes-km">
-            <span>1 km</span>
-            <span>5 km</span>
-            <span>10 km</span>
-            <span>20 km</span>
-        </div>
     </div>
 </body>
 </html>

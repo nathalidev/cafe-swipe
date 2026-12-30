@@ -51,6 +51,8 @@ function chave_cache_endereco(latitude, longitude) {
 document.addEventListener("DOMContentLoaded", () => {
 	const elemento = document.getElementById("location");
 	const botaoAtualizar = document.getElementById("refresh-location");
+	const sliderKm = document.getElementById("slider-km");
+	const valorSliderKm = document.getElementById("slider-km-value");
 
 	async function processarLocalizacao(position) {
 		const latitudeGPS = Math.round(position.coords.latitude * 100000) / 100000;
@@ -139,6 +141,8 @@ document.addEventListener("DOMContentLoaded", () => {
 
 	botaoAtualizar.addEventListener("click", obterLocalizacao);
 	obterLocalizacao();
+
+	sliderKm.addEventListener("input", () => {
+		valorSliderKm.textContent = sliderKm.value;
+	});
 });
-
-
