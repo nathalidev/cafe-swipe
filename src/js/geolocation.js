@@ -101,40 +101,8 @@ document.addEventListener("DOMContentLoaded", () => {
 				console.log("Resultado da busca de cafeterias salvo no cache.");
 			}
 
-			cafeBuscados.features.forEach(cafe => {
-				const propriedadesFacilities = {
-					air_conditioning: "Ar-condicionado",
-					changing_table: "Trocador de fraldas",
-					internet_access: "Acesso à internet",
-					outdoor_seating: "Mesas ao ar livre",
-					toilets: "Banheiros",
-					wheelchair: "Acessibilidade para cadeira de rodas",
-					wheelchair_details: "Detalhes da acessibilidade"
-				};
-				const facilities = Object.fromEntries(
-					Object.entries(cafe.properties.facilities ?? {}).map(([chave, valor]) => [
-						propriedadesFacilities[chave] || chave,
-						typeof valor === "boolean" ? (valor ? "Sim" : "Não") : valor
-					])
-				);
-
-				if (facilities["Detalhes da acessibilidade"]?.condition === "limited") {
-					facilities["Detalhes da acessibilidade"] = "Limitada";
-				}
-
-				console.log({
-					"Nome da cafeteria": cafe.properties.name,
-					Endereço: cafe.properties.formatted,
-					Longitude: cafe.properties.lon,
-					Latitude: cafe.properties.lat,
-					"Horário de funcionamento": cafe.properties.opening_hours,
-					Site: cafe.properties.website,
-					Telefone: cafe.properties.contact?.phone,
-					Email: cafe.properties.contact?.email,
-					Comodidades: facilities,
-					ID: cafe.properties.place_id,
-					"Distância aproximada (km)": cafe.distancia.toFixed(2) //a distancia esta em linha reta por enquanto, futuramente podemos calcular a distancia real usando a API do google maps, o toFixed(2) transforma o dado em string.
-				});
+			cafeBuscados.forEach(cafe => {
+				console.log(cafe);
 			});
 		} catch (error) {
 			console.error("Falha ao buscar o endereço ou as cafeterias:", error);
@@ -173,23 +141,4 @@ document.addEventListener("DOMContentLoaded", () => {
 	obterLocalizacao();
 });
 
-async function buscarCafes(latitude, longitude, raio) {
-	if (latitude == null || longitude == null || raio == null) {
-		throw new Error("Latitude, longitude e raio são obrigatórios.");
-	}
 
-	const resposta = await fetch('/buscar-cafes', {
-		method: 'POST',
-		headers: { 'Content-Type': 'application/json' },
-		body: JSON.stringify({ latitude, longitude, raio })
-	});
-	const dados = await resposta.json();
-
-	if (!resposta.ok) {
-		throw new Error(dados.erro || dados.error || `Erro ${resposta.status}`);
-	}
-
-	console.log("akjfsakfjakfj", dados);
-
-	return dados;
-}

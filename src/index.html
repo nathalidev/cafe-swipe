@@ -11,5 +11,22 @@
     <p>Esta é uma página de geolocalização.</p>
     <button id="refresh-location" type="button">Atualizar localização</button>
     <p id="location"></p>
+    <div>
+        <label for="slider-km">Raio (km):</label>
+        <input 
+            type="range" 
+            id="slider-km" 
+            min="1" 
+            max="20" 
+            step="1" 
+            value="10"
+        >
+        <div class="marcacoes-km">
+            <span>1 km</span>
+            <span>5 km</span>
+            <span>10 km</span>
+            <span>20 km</span>
+        </div>
+    </div>
 </body>
 </html>

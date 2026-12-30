@@ -50,7 +50,7 @@ def buscar_dados_coordenadas():
     idioma = request.accept_languages.best_match(['pt-BR', 'en', 'es']) or 'pt-BR'
 
     if latitude is None or longitude is None:
-        return jsonify({"error": "Latitude e longitude são obrigatórios"}), 400
+        return jsonify({"error": "Latitude e longitude são obrigatórios"}, "Não informado(a)"), 400
 
     meus_parametros = {
         "lat": latitude,
@@ -69,7 +69,7 @@ def buscar_dados_coordenadas():
         response.raise_for_status()
         final_response = response.json()
         if "error" in final_response:
-            return jsonify({"error": final_response["error"]}), 404
+            return jsonify({"error": final_response["error"]}, "Não informado(a)"), 404
         return jsonify(final_response)
     except requests.exceptions.RequestException as e:
         codigo_erro = (
@@ -77,7 +77,7 @@ def buscar_dados_coordenadas():
             if e.response is not None
             else 504 if isinstance(e, requests.exceptions.Timeout) else 502
         )
-        return jsonify({"erro": traduzir_erro(e)}), codigo_erro
+        return jsonify({"erro": traduzir_erro(e)}, "Não informado(a)"), codigo_erro
 
 
 @app.route("/buscar-cafes", methods=["POST"])
@@ -109,6 +109,9 @@ def buscar_cafes():
         dados = response.json()
         features = dados.get("features", [])
 
+        if not features:
+            return jsonify({"error": "Nenhuma cafeteria encontrada"}), 404
+
         for cafe in features:
             longitude_cafe, latitude_cafe = cafe["geometry"]["coordinates"]
             cafe["distancia"] = minha_distancia_do_cafe_km(
@@ -116,9 +119,49 @@ def buscar_cafes():
             )
             
         lista_ordenada = sorted(features, key=lambda cafe: cafe["distancia"])
-        dados["features"] = lista_ordenada
+        lista_cafes = []
+        propriedades_facilities = {
+            "air_conditioning": "Ar-condicionado",
+            "changing_table": "Trocador de fraldas",
+            "internet_access": "Acesso à internet",
+            "outdoor_seating": "Mesas ao ar livre",
+            "toilets": "Banheiros",
+            "wheelchair": "Acessibilidade para cadeira de rodas",
+            "wheelchair_details": "Detalhes da acessibilidade",
+        }
 
-        return jsonify(dados)
+        for cafe in lista_ordenada:
+            propriedades = cafe.get("properties", {})
+            facilities = {
+                propriedades_facilities.get(chave, chave): (
+                    "Sim" if valor is True else "Não" if valor is False else valor
+                )
+                for chave, valor in (propriedades.get("facilities") or {}).items()
+            }
+
+            detalhes_acessibilidade = facilities.get("Detalhes da acessibilidade")
+            if (
+                isinstance(detalhes_acessibilidade, dict)
+                and detalhes_acessibilidade.get("condition") == "limited"
+            ):
+                facilities["Detalhes da acessibilidade"] = "Limitada"
+
+            contato = propriedades.get("contact") or {}
+            lista_cafes.append({
+                "Nome da cafeteria": propriedades.get("name") or "Não informado(a)",
+                "Endereço": propriedades.get("formatted") or "Não informado(a)",
+                "Longitude": propriedades.get("lon", "Não informado(a)"),
+                "Latitude": propriedades.get("lat", "Não informado(a)"),
+                "Horário de funcionamento": propriedades.get("opening_hours", "Não informado(a)"),
+                "Site": propriedades.get("website", "Não informado(a)"),
+                "Telefone": contato.get("phone", "Não informado(a)"),
+                "Email": contato.get("email", "Não informado(a)"),
+                "Comodidades": facilities,
+                "ID": propriedades.get("place_id", "Não informado(a)"),
+                "Distância aproximada (km)": f'{cafe["distancia"]:.2f} Km',
+            })
+
+        return jsonify(lista_cafes)
     except requests.exceptions.RequestException as e:
         codigo_erro = (
             e.response.status_code
@@ -128,7 +171,7 @@ def buscar_cafes():
         return jsonify({"erro": traduzir_erro(e)}), codigo_erro
 
 def minha_distancia_do_cafe_km(minha_latitude, minha_longitude, latitude_cafe, longitude_cafe):
-    return haversine((minha_latitude, minha_longitude), (latitude_cafe, longitude_cafe), unit=Unit.KILOMETERS)
+    return haversine((minha_latitude, minha_longitude), (latitude_cafe, longitude_cafe), unit=Unit.METERS) / 1000  # Convertendo metros para quilômetros
 
 
 
